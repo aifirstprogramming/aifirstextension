@@ -15,6 +15,8 @@ A release goes out in two stages, so the VSIX readers install is the exact file 
 
 The tag run repeats the full CI on the tagged commit, checks that the tag matches `package.json`, builds the VSIX once with a pinned `@vscode/vsce`, and attaches it with its SHA-256 to a **draft** GitHub Release. Nothing reaches the Marketplace.
 
+A content release does stage 1 for you: `content-sync.yml` commits the synced content with a minor version bump and CHANGELOG entry, tags that commit, and dispatches the Release workflow's build stage at the tag (a tag pushed with the default token cannot start it). Continue with acceptance below.
+
 ## 2. Accept
 
 Download the VSIX from the draft release and check its hash. Then, in the lab (see [testing/lab-handoff.md](testing/lab-handoff.md)), with that exact file:

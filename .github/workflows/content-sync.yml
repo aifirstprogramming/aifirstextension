@@ -164,24 +164,29 @@ jobs:
           git push origin main
           echo "published_version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
 
-      # The sync commit bumps package.json but publishing is a separate workflow.
+      # The sync commit bumps package.json; releasing follows docs/releasing.md.
       # A tag pushed with GITHUB_TOKEN cannot trigger publish.yml (GitHub suppresses
-      # workflow triggers from the default token to prevent recursion), and this repo
-      # has no PAT that could push a triggering tag. So invoke publish.yml directly
-      # with the version the bump just produced. Without this the marketplace silently
-      # stays behind main -- exactly how v1.6.0 became stranded on 2026-08-09.
-      - name: Publish the bumped version to the Marketplace
+      # workflow triggers from the default token to prevent recursion), so tag the
+      # sync commit and dispatch publish.yml's build stage at that tag. It runs the
+      # full CI there and attaches the VSIX to a draft release. Nothing reaches the
+      # Marketplace until the VSIX passes lab acceptance and someone runs
+      # publish.yml by hand with the tag.
+      - name: Tag the bumped version and build its draft release
         if: steps.commit.outputs.published_version != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.commit.outputs.published_version }}
         run: |
           set -euo pipefail
-          echo "Dispatching publish.yml for $VERSION"
+          TAG="v$VERSION"
+          git tag -a "$TAG" -m "AI First Programming extension $TAG"
+          git push origin "$TAG"
+          echo "Dispatching publish.yml (build stage) at $TAG"
           gh workflow run publish.yml \
             --repo "${{ github.repository }}" \
-            --ref main \
-            -f version="$VERSION"
+            --ref "$TAG" \
+            -f tag="$TAG" \
+            -f stage=build
 
       - name: Open failure issue
         if: failure()
