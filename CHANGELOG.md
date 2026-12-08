@@ -1,3 +1,49 @@
+## 1.13.0 - 2026-12-08
+
+Sync content to v2.1.0 (163 -> 183 prompts). 150 carried, 7 changed, 26 added, 6 retired.
+
+- Changed: Please create an intro example with Java class for a cookie with a flavor field and a describe method.
+- Changed: Could you write an example to compare my playlist and a friend's playlist sets and find the intersection, union, and difference?
+- Changed: In the playlist app, please update songQueue to a Deque and use some Deque methods.
+- Changed: Modify the list to include a Portuguese item that would be easy to buy in a grocery store. Use changing, adding, removing, then accessing at the end.
+- Changed: Use encapsulation to protect the battery attribute and ensure it doesn't go above 100 or below 0
+- Changed: The talents should use the battery. Put this logic in the base class instead of performing a generic trick.
+- Changed: Write a unit test for the RobotPet class
+- Retired: Create a Java program that uses a Map<String, String> as a glossary. Add the Java terms for List, Set, and Map along with their definitions. Print a specific definition by looking it up, and print all terms alphabetically.
+- Retired: Using the Library app from chapter 7, create a new Java file for a book list with the following:
+- Retired: Write a short program that counts from 1 to 5
+- Retired: Parrot needs 10 seeds to be full.
+- Retired: Add a method that checks if the pet has enough energy for a walk with a duration you can set and check the animals to see if they can do a 30 minute walk.
+- Retired: Ran 4 tests in 0.000s
+- Added: In the current folder, please create a subfolder with a small, intro Maven and Java app that includes JUnit as a dependency and a main class named Library that uses a List<String> to store book titles. Add at least three titles, then print each one on its own line using a for loop.
+- Added: Please create a starter Java Book class that stores a string title, a string author, a string genre. Include a constructor, getters, and a toString() method.
+- Added: Create a Java program that uses a Map<String, String> as a glossary. Add the Java terms for List, Set, and Map along with their definitions. Print a specific definition by looking it up and print all terms alphabetically.
+- Added: Using the Library app from chapter 7, create a new Java file for a book list with the following:
+- sort by title, by author, and by genre + title
+- compare two String title sets for intersection, union, and difference
+- Added: Please create a new file for a hospital emergency room app and a Patient class with a name (String) and urgency (int, 1 = most urgent, 5 = least urgent). In an EmergencyRoomApp, use a PriorityQueue ordered by urgency and add at least five patients. Process it with poll and display each one.
+- Added: Using the farmers market products list, write stream pipelines that 1. Build a Map of item name to price, 2. Group items by category, 3. Build a comma-separated string of all organic items, 4. count items per category, 5. partition products by organic or non-organic.
+- Added: Write a 5 line program to calculate the number of balls thrown. Take user input for the number of balls the dog retrieved, the number of balls the cat retrieved, and the number of balls that never got retrieved.
+- Added: Write a short program that counts from 1 to 5 with Hello
+- Added: write a simple while loop program that counts from 1 to 5
+- Added: Alex is having a birthday party. Help him to put a shopping list together using a simple Python program with a list.
+- Added: Fetch the price of the potion at the end of the program
+- Added: First print the output, then use functions to remove spell and add fireball. Finally, print the output again.
+- Added: Create a magic academy score card for Sally and two of her classmates with elements and letter ranks using a nested dictionary.
+- Added: Create a dictionary from the magic_academy_scorecard that just shows the grades for Air.
+- Added: Create a function to help Hammy with three tasks: playing on a wheel, sleeping on straw, and munching on a math worksheet. Then call the function twice.
+- Added: Modify this program so Beepo gets the amount and the number of items from each table. Then calculate and print the inventory change along with the cash.
+- Added: Write a single Python function that creates and shuffles a standard 52-card deck. Cards should be drawn one at a time, and no card should appear twice.
+- Added: Use a lambda function to sort sheep by their fluff level, starting with the fluffiest
+- Added: Add a contribution description. Fluffington has contributed the most. Create thank you cards using map and lambda referring to the sheep's contributions.
+- Added: Add a method that checks if the pet has enough energy for a walk with a duration (1 minute uses 2 battery) you can set and check the animals to see if they can do a 30 minute walk.
+- Added: Write walk and charge methods. Walk should take take a duration and consume 2 times the energy.
+- Added: Create a shared talent method for pets and customize for each species and call each animal’s talent method in a loop.
+- Added: Add a stage drone that is not a robot pet and can perform a light show talent. Then include it in the talent show.
+- Added: Try deleting {self.name} from the performing a trick output
+- Added: The maximum battery charge is currently 100; modify it to 110
+- Added: Write unit tests for the new speak messages
+
 ## 1.12.0 - 2026-11-28
 
 Keeps the extension working as VS Code replaces its Local agent harness with the Copilot harness (the Local harness is removed in February 2027), and adds a way to insert book code that needs no Copilot at all.
