@@ -1,3 +1,13 @@
+## 1.15.0 - 2026-12-09
+
+Sync content to v2.2.0 (184 -> 184 prompts). 181 carried, 1 changed, 2 added, 2 retired.
+
+- Changed: Update the for loop to decrement the lap instead.
+- Retired: Please create a new file for a hospital emergency room app and a Patient class with a name (String) and urgency (int, 1 = most urgent, 5 = least urgent). In an EmergencyRoomApp, use a PriorityQueue ordered by urgency and add at least five patients. Process it with poll and display each one.
+- Retired: Could you please make the following changes to the FarmersMarketApp streams? 1. getVendorSet should be a list that is sorted alphabetically. 2. getVendorMenu needs to limit to 3 results.
+- Added: Create a Patient class with a name (String) and urgency level (int, 1 = most urgent, 5 = least urgent). Create a Java program for an emergency room that adds at least five patients to a PriorityQueue ordered by urgency. Poll and print each.
+- Added: Could you please make the following changes to the FarmersMarketApp streams? 1. getVendorSet should be a list that is sorted alphabetically. 2. getVendorMenu should sort by name and limit to 2 results.
+
 ## 1.14.0 - 2026-12-09
 
 Sync content to v2.1.1 (183 -> 184 prompts). 182 carried, 1 changed, 1 added, 0 retired.
