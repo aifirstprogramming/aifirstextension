@@ -1,3 +1,10 @@
+## 1.14.0 - 2026-12-09
+
+Sync content to v2.1.1 (183 -> 184 prompts). 182 carried, 1 changed, 1 added, 0 retired.
+
+- Changed: Would you please create a few bad unit tests for a traffic light example?
+- Added: Create a Java TrafficLight class that starts on red, cycles from red to green to yellow each time advance is called, and reports whether traffic must stop.
+
 - Fixed: Book code no longer nests or duplicates when the file already holds an earlier version of it. The AI First chat model, Find Book Example and the example viewer's Insert now replace the file instead of inserting at the cursor when:
   - Java: the file declares the class the book code declares, which covers the class that **New Java File** creates (before, the book class landed inside it and did not compile) and every full-class update.
   - Java: the file holds one program the book prints a new version of under a new class name (`IfPrintGameLevel` → `ElsePrintGameLevel`). The file keeps its own class name, so it still compiles.
