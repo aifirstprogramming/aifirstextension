@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { findMatch, unwrapPromptTag, type Step } from '@aifirst/content';
 import { getBookContent } from './bookContent';
-import { describeStep, endLine, toDocumentEol } from './insertText';
+import { describeStep, endLine, insertMode, replacementFileText, toDocumentEol, type InsertMode } from './insertText';
 import { log } from './log';
 
 /**
@@ -74,21 +74,41 @@ export function captureTarget(editor: vscode.TextEditor | undefined): InsertionT
 	return { document: editor.document, selection: editor.selection, version: editor.document.version };
 }
 
+/** How `applyInsertion` will put `text` into the target (see `insertMode`). */
+export function targetMode(target: InsertionTarget, text: string, language: string | undefined): InsertMode {
+	const document = target.document;
+	return insertMode(
+		document.getText(),
+		document.offsetAt(target.selection.start),
+		document.offsetAt(target.selection.end),
+		text,
+		language
+	);
+}
+
 /**
- * Replace the captured selection (or insert at the captured cursor) with `text`.
- * Exported for the extension-host tests; UI code goes through `offerStep`.
+ * Put `text` into the target: replace the captured selection, replace the whole
+ * file when it already holds an earlier version of the code, or insert at the
+ * captured cursor. Exported for the extension-host tests; UI code goes through
+ * `offerStep`.
  */
-export async function applyInsertion(target: InsertionTarget, text: string): Promise<InsertResult> {
+export async function applyInsertion(target: InsertionTarget, text: string, language?: string): Promise<InsertResult> {
 	if (target.document.isClosed) {
 		return 'closed';
 	}
 	if (target.document.version !== target.version) {
 		return 'stale';
 	}
-	const eol = target.document.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n';
+	const document = target.document;
+	const eol = document.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n';
 	const edit = new vscode.WorkspaceEdit();
-	const after = target.document.getText().slice(target.document.offsetAt(target.selection.end));
-	edit.replace(target.document.uri, target.selection, toDocumentEol(endLine(text, after), eol));
+	if (targetMode(target, text, language) === 'replaceFile') {
+		const whole = new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length));
+		edit.replace(document.uri, whole, toDocumentEol(replacementFileText(document.getText(), text, language), eol));
+	} else {
+		const after = document.getText().slice(document.offsetAt(target.selection.end));
+		edit.replace(document.uri, target.selection, toDocumentEol(endLine(text, after), eol));
+	}
 	return (await vscode.workspace.applyEdit(edit)) ? 'applied' : 'failed';
 }
 
@@ -106,11 +126,30 @@ function previewUri(step: Step): vscode.Uri {
 	return vscode.Uri.from({ scheme: PREVIEW_SCHEME, path: `/${step.id}.${EXTENSIONS[step.language] ?? 'txt'}` });
 }
 
-function targetLabel(target: InsertionTarget): string {
-	const name = target.document.isUntitled
+function fileName(target: InsertionTarget): string {
+	return target.document.isUntitled
 		? target.document.uri.path
 		: target.document.uri.path.split('/').pop() ?? target.document.uri.path;
-	return `${name}, line ${target.selection.start.line + 1}`;
+}
+
+/** The question and button for Insert, worded for what will actually happen. */
+function insertQuestion(target: InsertionTarget, mode: InsertMode): { question: string; action: string } {
+	const name = fileName(target);
+	switch (mode) {
+		case 'replaceFile':
+			return { question: `Replace the code in ${name} with it?`, action: 'Replace' };
+		case 'replaceSelection': {
+			const first = target.selection.start.line + 1;
+			// A selection that ends at the start of a line doesn't include that line.
+			const lastLine = target.selection.end.character === 0 && target.selection.end.line > target.selection.start.line
+				? target.selection.end.line
+				: target.selection.end.line + 1;
+			const lines = lastLine > first ? `lines ${first}–${lastLine}` : `line ${first}`;
+			return { question: `Replace the selected ${lines} of ${name} with it?`, action: 'Replace' };
+		}
+		default:
+			return { question: `Insert it into ${name}, line ${target.selection.start.line + 1}?`, action: 'Insert' };
+	}
 }
 
 async function openInNewEditor(step: Step): Promise<void> {
@@ -132,15 +171,17 @@ export async function offerStep(step: Step, target: InsertionTarget | undefined,
 		await vscode.window.showTextDocument(document, { viewColumn: vscode.ViewColumn.Beside, preview: true, preserveFocus: true });
 	}
 
-	const question = target
-		? `Matched ${where} (${step.language}). Insert it into ${targetLabel(target)}?`
+	const ask = target ? insertQuestion(target, targetMode(target, step.response, step.language)) : undefined;
+	const question = ask
+		? `Matched ${where} (${step.language}). ${ask.question}`
 		: `Matched ${where} (${step.language}). There is no open file to insert into, so you can copy it or open it in a new editor.`;
-	const actions = target ? ['Insert', 'Copy', 'Open in New Editor'] : ['Copy', 'Open in New Editor'];
+	const actions = ask ? [ask.action, 'Copy', 'Open in New Editor'] : ['Copy', 'Open in New Editor'];
 	const choice = await vscode.window.showInformationMessage(question, ...actions);
 
 	switch (choice) {
-		case 'Insert': {
-			const result = await applyInsertion(target!, step.response);
+		case 'Insert':
+		case 'Replace': {
+			const result = await applyInsertion(target!, step.response, step.language);
 			log()?.info(`insert ${step.id}: ${result}`);
 			if (result === 'applied') {
 				await vscode.window.showTextDocument(target!.document);

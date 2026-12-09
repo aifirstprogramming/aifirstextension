@@ -38,9 +38,9 @@ This works whatever your Copilot setup, and never uses AI credits:
 1. Open the file you want the code in (a new untitled file is fine) and place your cursor, or select code to replace
 2. Run **AI First: Find Book Example…** from the Command Palette, the editor's right-click menu, or with `Ctrl+Alt+Shift+B` (`Cmd+Alt+Shift+B` on Mac)
 3. Paste the prompt from the book and press Enter
-4. The matching book code opens beside your file. Choose **Insert** to add it at your cursor, **Copy**, or **Open in New Editor**
+4. The matching book code opens beside your file. Choose **Insert** to add it at your cursor (or **Replace**, see below), **Copy**, or **Open in New Editor**
 
-Matching uses your file's language, so a Python file gets the Python book's code. Insert is a normal edit: `Ctrl+Z` / `Cmd+Z` undoes it. If the file changed after the example was matched, nothing is inserted and you'll be asked to run the command again.
+Matching uses your file's language, so a Python file gets the Python book's code. When your file already holds an earlier version of the book code, it is replaced instead of getting a second copy: the class that **New Java File** creates, or the program a "Modify this code…" prompt changes. The button then says **Replace**. In Java, the file keeps its own class name and `package` line. Insert and Replace are normal edits: `Ctrl+Z` / `Cmd+Z` undoes it. If the file changed after the example was matched, nothing is inserted and you'll be asked to run the command again.
 
 ### Browsing the Books
 
@@ -71,10 +71,10 @@ Check that button whenever you start a chat. VS Code remembers a separate choice
 
 **Chat panel** (`Ctrl+Alt+I` / `Ctrl+Cmd+I`, or the chat icon in the title bar):
 
-- With the default **Copilot** agent harness, the book code appears in the chat. Hover over it and click **Insert At Cursor** (or press `Ctrl+Enter`, `Cmd+Enter` on Mac) to put it at your cursor exactly as printed. Avoid **Apply in Editor**: it asks a Copilot model to merge the code into your file, which can change or delete your existing lines.
+- With the default **Copilot** agent harness, the book code appears in the chat. Hover over it and click **Insert At Cursor** (or press `Ctrl+Enter`, `Cmd+Enter` on Mac) to put it at your cursor exactly as printed. If your file already holds an earlier version of that code (or the class New Java File creates), use **Find Book Example** instead, which replaces it rather than adding a second copy. Avoid **Apply in Editor**: it asks a Copilot model to merge the code into your file, which can change or delete your existing lines.
 - With the **Local** harness (chosen at the bottom of the chat input; VS Code is removing it in February 2027), the book code is inserted into your open saved file. Choose **Keep** or **Undo**.
 
-**Inline chat** (`Ctrl+I` / `Cmd+I` in the editor): save your file first, as a `.py` or `.java` file (an empty file is fine). The book code is inserted at your cursor; choose **Keep** or **Undo**. In an untitled file the code is shown in the inline chat instead, with a reminder to use Find Book Example.
+**Inline chat** (`Ctrl+I` / `Cmd+I` in the editor): save your file first, as a `.py` or `.java` file (an empty file is fine). The book code is inserted at your cursor, or replaces the file when it already holds an earlier version of that code (the class New Java File creates, or the program you are modifying); choose **Keep** or **Undo**. In an untitled file the code is shown in the inline chat instead, with a reminder to use Find Book Example.
 
 ### If AI First isn't in the model list
 
