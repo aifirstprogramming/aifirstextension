@@ -1,5 +1,3 @@
-## Unreleased
-
 - Fixed: Book code no longer nests or duplicates when the file already holds an earlier version of it. The AI First chat model, Find Book Example and the example viewer's Insert now replace the file instead of inserting at the cursor when:
   - Java: the file declares the class the book code declares, which covers the class that **New Java File** creates (before, the book class landed inside it and did not compile) and every full-class update.
   - Java: the file holds one program the book prints a new version of under a new class name (`IfPrintGameLevel` → `ElsePrintGameLevel`). The file keeps its own class name, so it still compiles.
