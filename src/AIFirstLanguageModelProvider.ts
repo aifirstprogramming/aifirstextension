@@ -94,7 +94,7 @@ export class AIFirstLanguageModelProvider implements vscode.LanguageModelChatPro
 			return;
 		}
 
-		const edit = editTool && editor ? planEdit(snapshot(editor), match.response) : undefined;
+		const edit = editTool && editor ? planEdit(snapshot(editor), match.response, match.language) : undefined;
 		if (edit && editTool) {
 			if (token.isCancellationRequested) {
 				return;

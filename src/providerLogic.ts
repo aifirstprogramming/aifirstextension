@@ -13,7 +13,7 @@
  * result has `callId` and a `content` array.
  */
 
-import { endLine } from './insertText';
+import { endLine, insertMode, replacementFileText } from './insertText';
 
 interface Duck {
 	[key: string]: unknown;
@@ -181,8 +181,9 @@ export interface EditInput {
 
 /**
  * Build a `replace_string_in_file` call that puts the book code at the cursor or
- * over the selection, or return undefined when there is no target the tool can
- * edit unambiguously.
+ * over the selection, or replaces the whole file when it already holds an
+ * earlier version of the code (`insertMode`), or return undefined when there is
+ * no target the tool can edit unambiguously.
  *
  * The whole file is the `oldString`, so the match is always unique (a selected
  * snippet can occur more than once). For an empty saved file that is the empty
@@ -192,16 +193,20 @@ export interface EditInput {
  * because the tool forces a Save As for them (1.148 lab, B5). The provider
  * never edits the document itself.
  */
-export function planEdit(editor: EditorSnapshot, response: string): EditInput | undefined {
+export function planEdit(editor: EditorSnapshot, response: string, language?: string): EditInput | undefined {
 	if (editor.isUntitled || editor.scheme !== 'file') {
 		return undefined;
 	}
+	const toEol = (text: string) => (editor.eol === '\r\n' ? text.replace(/\n/g, '\r\n') : text);
+	// A file that already holds an earlier version of this code (the New Java File
+	// skeleton, or the program a "Modify this code…" prompt changes) becomes the
+	// book's version instead of getting a second copy.
+	if (insertMode(editor.text, editor.selectionStart, editor.selectionEnd, response, language) === 'replaceFile') {
+		return { filePath: editor.fsPath, oldString: editor.text, newString: toEol(replacementFileText(editor.text, response, language)) };
+	}
 	const before = editor.text.slice(0, editor.selectionStart);
 	const after = editor.text.slice(editor.selectionEnd);
-	let code = endLine(response.replace(/\r\n/g, '\n'), after);
-	if (editor.eol === '\r\n') {
-		code = code.replace(/\n/g, '\r\n');
-	}
+	const code = toEol(endLine(response.replace(/\r\n/g, '\n'), after));
 	return { filePath: editor.fsPath, oldString: editor.text, newString: before + code + after };
 }
 

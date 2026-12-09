@@ -1,3 +1,13 @@
+## Unreleased
+
+- Fixed: Book code no longer nests or duplicates when the file already holds an earlier version of it. The AI First chat model, Find Book Example and the example viewer's Insert now replace the file instead of inserting at the cursor when:
+  - Java: the file declares the class the book code declares, which covers the class that **New Java File** creates (before, the book class landed inside it and did not compile) and every full-class update.
+  - Java: the file holds one program the book prints a new version of under a new class name (`IfPrintGameLevel` → `ElsePrintGameLevel`). The file keeps its own class name, so it still compiles.
+  - Python: most of the file's code reappears in the book code, as in "Modify this code…" prompts (before, a second copy of the program was added below the first).
+- Changed: A Java file's `package` line is kept when the book code replaces it, because Maven projects need it and the books leave it out.
+- Changed: Fragments (a line or a method) and code for a different file still go in at the cursor, and a selection is still replaced.
+- Changed: Find Book Example says what will happen: "Insert it into hat.py, line 4?", "Replace the code in hat.py with it?" or "Replace the selected lines 1–3 of hat.py with it?". The button says **Insert** or **Replace** to match.
+
 ## 1.13.0 - 2026-12-08
 
 Sync content to v2.1.0 (163 -> 183 prompts). 150 carried, 7 changed, 26 added, 6 retired.

@@ -243,6 +243,47 @@ suite('Extension Test Suite', () => {
 			assert.strictEqual(editor.document.getText(), '# start\r\na = 1\r\nb = 2\r\n');
 		});
 
+		async function openSaved(name: string, content: string) {
+			const uri = vscode.Uri.file(path.join(os.tmpdir(), `aifirst-${Date.now()}-${name}`));
+			await vscode.workspace.fs.writeFile(uri, Buffer.from(content, 'utf8'));
+			const editor = await vscode.window.showTextDocument(uri);
+			return editor;
+		}
+		const stepResponse = (id: string) => getBookContent().steps.find(s => s.id === id)!.response;
+
+		test('the book class replaces a New Java File skeleton instead of nesting inside it', async () => {
+			const editor = await openSaved('DisplayReminder.java', 'public class DisplayReminder {\n    \n}\n');
+			editor.selection = new vscode.Selection(1, 4, 1, 4); // inside the braces
+			const target = captureTarget(editor)!;
+			assert.strictEqual(await applyInsertion(target, stepResponse('java-2-01'), 'java'), 'applied');
+			assert.strictEqual(editor.document.getText(), `${stepResponse('java-2-01')}\n`);
+			await vscode.commands.executeCommand('undo');
+			assert.strictEqual(editor.document.getText(), 'public class DisplayReminder {\n    \n}\n');
+		});
+
+		test('"Modify this code…" replaces the program instead of adding a second copy', async () => {
+			const editor = await openSaved('hat.py', `${stepResponse('py-3-01.1')}\n`);
+			const end = editor.document.positionAt(editor.document.getText().length);
+			editor.selection = new vscode.Selection(end, end);
+			assert.strictEqual(await applyInsertion(captureTarget(editor)!, stepResponse('py-3-01.2'), 'python'), 'applied');
+			assert.strictEqual(editor.document.getText(), `${stepResponse('py-3-01.2')}\n`);
+		});
+
+		test('a Maven class keeps its package line when the book class replaces it', async () => {
+			const editor = await openSaved('Thermostat.java', 'package com.example;\n\npublic class Thermostat {\n    \n}\n');
+			editor.selection = new vscode.Selection(3, 4, 3, 4);
+			assert.strictEqual(await applyInsertion(captureTarget(editor)!, stepResponse('java-6-01'), 'java'), 'applied');
+			assert.strictEqual(editor.document.getText(), `package com.example;\n\n${stepResponse('java-6-01')}\n`);
+		});
+
+		test('a one-line addition still goes in at the cursor', async () => {
+			const editor = await openSaved('shop.py', `${stepResponse('py-4-06')}\n`);
+			const end = editor.document.positionAt(editor.document.getText().length);
+			editor.selection = new vscode.Selection(end, end);
+			assert.strictEqual(await applyInsertion(captureTarget(editor)!, stepResponse('py-4-13'), 'python'), 'applied');
+			assert.strictEqual(editor.document.getText(), `${stepResponse('py-4-06')}\n${stepResponse('py-4-13')}\n`);
+		});
+
 		test('a read-only document is not an insertion target', async () => {
 			const document = await vscode.workspace.openTextDocument(
 				vscode.Uri.from({ scheme: 'aifirst-example', path: `/${getBookContent().steps[0].id}.py` })
