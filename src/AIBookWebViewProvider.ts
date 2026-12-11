@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { insertStepById } from './bookInsertion';
+import { createCompanionById, insertStepById } from './bookInsertion';
 
 interface Example {
   title: string;
@@ -14,11 +14,15 @@ interface Prompt {
   id?: string;
   prompt: string;
   response: string;
+  /** Other listings the book prints for this prompt (see companions.ts). */
+  companions?: { name: string; content: string }[];
 }
 
 type WebviewMessage =
   | { type: 'copy'; index: number; field: 'prompt' | 'response' }
-  | { type: 'insert'; index: number };
+  | { type: 'insert'; index: number }
+  | { type: 'copyCompanion'; index: number; file: number }
+  | { type: 'createCompanion'; index: number; file: number };
 
 export class AIBookWebViewProvider {
   private static currentPanel: vscode.WebviewPanel | undefined;
@@ -86,6 +90,17 @@ export class AIBookWebViewProvider {
       panel.webview.postMessage({ type: 'copied', index: message.index, field: message.field });
     } else if (message.type === 'insert' && prompt.id) {
       await insertStepById(prompt.id);
+    } else if (message.type === 'copyCompanion' || message.type === 'createCompanion') {
+      const companion = prompt.companions?.[message.file];
+      if (!companion) {
+        return;
+      }
+      if (message.type === 'copyCompanion') {
+        await vscode.env.clipboard.writeText(companion.content);
+        panel.webview.postMessage({ type: 'copied', index: message.index, field: `companion-${message.file}` });
+      } else if (prompt.id) {
+        await createCompanionById(prompt.id, companion.name);
+      }
     }
   }
 
@@ -287,6 +302,18 @@ export class AIBookWebViewProvider {
                 <div class="response-content">
                     <pre><code class="language-${this.escapeHtml(language)}">${this.escapeHtml(prompt.response)}</code></pre>
                 </div>
+                ${(prompt.companions ?? []).map((companion, file) => `
+                <div class="response-header section-header">
+                    <span class="section-title">${this.escapeHtml(companion.name)} (also printed in the book)</span>
+                    <span>
+                        ${prompt.id ? `<button class="copy-button" data-action="createCompanion" data-index="${index}" data-file="${file}" title="The book also prints ${this.escapeHtml(companion.name)} for this prompt; you need it to run the example. Creates it next to the last file you were editing.">Create File</button>` : ''}
+                        <button class="copy-button" data-action="copy" data-field="companion-${file}" data-index="${index}" data-file="${file}">Copy</button>
+                    </span>
+                </div>
+                <div class="response-content">
+                    <pre><code class="language-${this.escapeHtml(language)}">${this.escapeHtml(companion.content)}</code></pre>
+                </div>
+                `).join('')}
             </div>
         `).join('')}
     </div>
@@ -308,8 +335,12 @@ export class AIBookWebViewProvider {
                 return;
             }
             const index = Number(button.dataset.index);
-            if (button.dataset.action === 'copy') {
+            if (button.dataset.action === 'copy' && button.dataset.file !== undefined) {
+                vscode.postMessage({ type: 'copyCompanion', index: index, file: Number(button.dataset.file) });
+            } else if (button.dataset.action === 'copy') {
                 vscode.postMessage({ type: 'copy', index: index, field: button.dataset.field });
+            } else if (button.dataset.action === 'createCompanion') {
+                vscode.postMessage({ type: 'createCompanion', index: index, file: Number(button.dataset.file) });
             } else if (button.dataset.action === 'insert') {
                 vscode.postMessage({ type: 'insert', index: index });
             }

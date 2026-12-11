@@ -4,7 +4,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { findMatch } from '@aifirst/content';
 import { getBookContent } from '../bookContent';
-import { applyInsertion, captureTarget } from '../bookInsertion';
+import { applyInsertion, captureTarget, createCompanion } from '../bookInsertion';
 
 // These run inside a real extension host on each tested VS Code build
 // (.vscode-test.mjs). They use only public APIs and need no Copilot sign-in,
@@ -282,6 +282,29 @@ suite('Extension Test Suite', () => {
 			editor.selection = new vscode.Selection(end, end);
 			assert.strictEqual(await applyInsertion(captureTarget(editor)!, stepResponse('py-4-13'), 'python'), 'applied');
 			assert.strictEqual(editor.document.getText(), `${stepResponse('py-4-06')}\n${stepResponse('py-4-13')}\n`);
+		});
+
+		test('a printed companion is created next to the file, or replaced only after confirming', async () => {
+			const folder = vscode.Uri.file(path.join(os.tmpdir(), `aifirst-companion-${Date.now()}`));
+			await vscode.workspace.fs.createDirectory(folder);
+			const content = 'public class EmergencyRoomApp {\n    public static void main(String[] args) {\n    }\n}\n';
+			const companion = { path: 'EmergencyRoomApp.java', name: 'EmergencyRoomApp.java', content };
+			const uri = vscode.Uri.joinPath(folder, companion.name);
+			const read = async () => (await vscode.workspace.openTextDocument(uri)).getText();
+			const never = async () => { throw new Error('should not ask'); };
+
+			assert.strictEqual(await createCompanion(companion, folder, never), 'created');
+			assert.strictEqual(await read(), content);
+			assert.strictEqual(await createCompanion(companion, folder, never), 'unchanged');
+
+			const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
+			await editor.edit(edit => edit.insert(new vscode.Position(0, 0), '// mine\n'));
+			assert.strictEqual(await createCompanion(companion, folder, async () => false), 'kept');
+			assert.strictEqual(await read(), `// mine\n${content}`);
+			assert.strictEqual(await createCompanion(companion, folder, async () => true), 'replaced');
+			assert.strictEqual(await read(), content);
+			await vscode.commands.executeCommand('undo');
+			assert.strictEqual(await read(), `// mine\n${content}`);
 		});
 
 		test('a read-only document is not an insertion target', async () => {
