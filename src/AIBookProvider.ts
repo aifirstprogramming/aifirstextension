@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { printedCompanions } from './companions';
 import type { Book, Chapter, Example, Section } from '@aifirst/content';
 import { getBookContent } from './bookContent';
 
@@ -12,7 +13,7 @@ interface WebViewExample {
   title: string;
   description: string;
   language: string;
-  prompts: { id: string; prompt: string; response: string }[];
+  prompts: { id: string; prompt: string; response: string; companions?: { name: string; content: string }[] }[];
 }
 
 function toWebViewExample(example: Example): WebViewExample {
@@ -20,7 +21,10 @@ function toWebViewExample(example: Example): WebViewExample {
     title: example.title,
     description: example.description ?? '',
     language: example.language,
-    prompts: example.steps.map(step => ({ id: step.id, prompt: step.prompt, response: step.response }))
+    prompts: example.steps.map(step => {
+      const companions = printedCompanions(step).map(c => ({ name: c.name, content: c.content }));
+      return { id: step.id, prompt: step.prompt, response: step.response, ...(companions.length ? { companions } : {}) };
+    })
   };
 }
 

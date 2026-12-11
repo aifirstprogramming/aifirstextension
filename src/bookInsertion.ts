@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { findMatch, unwrapPromptTag, type Step } from '@aifirst/content';
 import { getBookContent } from './bookContent';
+import { companionNames, printedCompanions, type Companion } from './companions';
 import { describeStep, endLine, insertMode, replacementFileText, toDocumentEol, type InsertMode } from './insertText';
 import { log } from './log';
 
@@ -175,8 +176,10 @@ export async function offerStep(step: Step, target: InsertionTarget | undefined,
 	const question = ask
 		? `Matched ${where} (${step.language}). ${ask.question}`
 		: `Matched ${where} (${step.language}). There is no open file to insert into, so you can copy it or open it in a new editor.`;
+	const companions = printedCompanions(step);
+	const next = companions.length ? ` The book also prints ${companionNames(companions)} for this prompt, which you can create next.` : '';
 	const actions = ask ? [ask.action, 'Copy', 'Open in New Editor'] : ['Copy', 'Open in New Editor'];
-	const choice = await vscode.window.showInformationMessage(question, ...actions);
+	const choice = await vscode.window.showInformationMessage(question + next, ...actions);
 
 	switch (choice) {
 		case 'Insert':
@@ -186,6 +189,7 @@ export async function offerStep(step: Step, target: InsertionTarget | undefined,
 			if (result === 'applied') {
 				await vscode.window.showTextDocument(target!.document);
 				vscode.window.setStatusBarMessage(`AI First: inserted ${where}`, 4000);
+				await offerCompanions(step, target!.document);
 			} else if (result === 'stale' || result === 'closed') {
 				vscode.window.showWarningMessage(
 					'The file changed after the example was matched, so nothing was inserted. Run AI First: Find Book Example again.'
@@ -201,13 +205,121 @@ export async function offerStep(step: Step, target: InsertionTarget | undefined,
 		case 'Copy':
 			await vscode.env.clipboard.writeText(step.response);
 			vscode.window.setStatusBarMessage('AI First: example copied to the clipboard', 4000);
+			await offerCompanions(step, target?.document);
 			return;
 		case 'Open in New Editor':
 			await openInNewEditor(step);
+			await offerCompanions(step, target?.document);
 			return;
 		default:
 			return;
 	}
+}
+
+/**
+ * Where a companion file goes: beside the file the reader put the response in
+ * (same folder, so a Java class stays in its package), else the first workspace
+ * folder. Undefined when there is neither, e.g. an untitled file and no folder.
+ */
+function companionFolder(beside: vscode.TextDocument | undefined): vscode.Uri | undefined {
+	if (beside && !beside.isUntitled && beside.uri.scheme !== 'untitled') {
+		return vscode.Uri.joinPath(beside.uri, '..');
+	}
+	return vscode.workspace.workspaceFolders?.[0]?.uri;
+}
+
+/**
+ * The book prints more than one listing for some prompts (see companions.ts).
+ * After the reader has the response, offer each other listing as its own file.
+ */
+async function offerCompanions(step: Step, beside: vscode.TextDocument | undefined): Promise<void> {
+	for (const companion of printedCompanions(step)) {
+		const folder = companionFolder(beside);
+		const create = `Create ${companion.name}`;
+		const place = folder && beside && !beside.isUntitled ? ` next to ${beside.uri.path.split('/').pop()}` : '';
+		const question = `The book also prints ${companion.name} for this prompt. You need it to run the example.${folder ? ` Create it${place}?` : ''}`;
+		const actions = folder ? [create, 'Copy', 'Open in New Editor'] : ['Copy', 'Open in New Editor'];
+		const choice = await vscode.window.showInformationMessage(question, ...actions);
+		if (choice === create) {
+			await createCompanion(companion, folder!);
+		} else if (choice === 'Copy') {
+			await vscode.env.clipboard.writeText(companion.content);
+			vscode.window.setStatusBarMessage(`AI First: ${companion.name} copied to the clipboard`, 4000);
+		} else if (choice === 'Open in New Editor') {
+			const document = await vscode.workspace.openTextDocument({ content: companion.content, language: step.language });
+			await vscode.window.showTextDocument(document);
+		} else {
+			return;
+		}
+	}
+}
+
+export type CreateResult = 'created' | 'unchanged' | 'replaced' | 'kept' | 'failed';
+
+/**
+ * Create `folder/companion.name` with the printed code and open it. An existing
+ * file that already holds the code is just opened; one with other code is only
+ * replaced after the reader confirms, as one undoable edit. Exported for the
+ * extension-host tests.
+ */
+export async function createCompanion(companion: Companion, folder: vscode.Uri, confirmReplace = confirmCompanionReplace): Promise<CreateResult> {
+	const uri = vscode.Uri.joinPath(folder, companion.name);
+	let result: CreateResult;
+	let existing: vscode.TextDocument | undefined;
+	try {
+		await vscode.workspace.fs.stat(uri);
+		existing = await vscode.workspace.openTextDocument(uri);
+	} catch {
+		existing = undefined;
+	}
+	if (!existing) {
+		const edit = new vscode.WorkspaceEdit();
+		edit.createFile(uri, { contents: new TextEncoder().encode(companion.content) });
+		result = (await vscode.workspace.applyEdit(edit)) ? 'created' : 'failed';
+	} else if (existing.getText().replace(/\r\n/g, '\n').trimEnd() === companion.content.trimEnd()) {
+		result = 'unchanged';
+	} else if (!(await confirmReplace(companion.name))) {
+		result = 'kept';
+	} else {
+		const eol = existing.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n';
+		const edit = new vscode.WorkspaceEdit();
+		edit.replace(uri, new vscode.Range(existing.positionAt(0), existing.positionAt(existing.getText().length)), toDocumentEol(companion.content, eol));
+		result = (await vscode.workspace.applyEdit(edit)) ? 'replaced' : 'failed';
+	}
+	log()?.info(`companion ${companion.name}: ${result}`);
+	if (result === 'failed') {
+		vscode.window.showErrorMessage(`${companion.name} could not be created. Use Copy or Open in New Editor instead.`);
+	} else if (result !== 'kept') {
+		await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
+		vscode.window.setStatusBarMessage(`AI First: ${result === 'unchanged' ? 'opened' : result} ${companion.name}`, 4000);
+	}
+	return result;
+}
+
+async function confirmCompanionReplace(name: string): Promise<boolean> {
+	const choice = await vscode.window.showWarningMessage(
+		`${name} already exists with different code. Replace it with the book's ${name}?`,
+		{ modal: true },
+		'Replace'
+	);
+	return choice === 'Replace';
+}
+
+/** Create File button for a printed companion in the example viewer. */
+export async function createCompanionById(stepId: string, name: string): Promise<void> {
+	const step = getBookContent().steps.find(s => s.id === stepId);
+	const companion = printedCompanions(step).find(c => c.name === name);
+	if (!step || !companion) {
+		vscode.window.showErrorMessage('That file could not be found in the book content.');
+		return;
+	}
+	const folder = companionFolder(targetEditor()?.document);
+	if (!folder) {
+		const document = await vscode.workspace.openTextDocument({ content: companion.content, language: step.language });
+		await vscode.window.showTextDocument(document);
+		return;
+	}
+	await createCompanion(companion, folder);
 }
 
 /** Command: AI First: Find Book Example… */

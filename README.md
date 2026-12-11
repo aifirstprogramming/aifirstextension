@@ -42,6 +42,8 @@ This works whatever your Copilot setup, and never uses AI credits:
 
 Matching uses your file's language, so a Python file gets the Python book's code. When your file already holds an earlier version of the book code, it is replaced instead of getting a second copy: the class that **New Java File** creates, or the program a "Modify this code…" prompt changes. The button then says **Replace**. In Java, the file keeps its own class name and `package` line. Insert and Replace are normal edits: `Ctrl+Z` / `Cmd+Z` undoes it. If the file changed after the example was matched, nothing is inserted and you'll be asked to run the command again.
 
+A few prompts print two listings in the book, such as a `Patient` class and the `EmergencyRoomApp` that runs it. After you insert the first, Find Book Example offers to create the second file next to yours (**Create EmergencyRoomApp.java**). If a file with that name already holds different code, it is only replaced after you confirm. The chat answer and the example viewer show the second listing too, and the viewer has a **Create File** button for it.
+
 ### Browsing the Books
 
 1. Click the **AI First Programming** icon in the sidebar (the book icon with "A" and "I")

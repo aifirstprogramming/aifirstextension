@@ -14,6 +14,7 @@
  */
 
 import { endLine, insertMode, replacementFileText } from './insertText';
+import { companionNames, type Companion } from './companions';
 
 interface Duck {
 	[key: string]: unknown;
@@ -215,13 +216,24 @@ export function planEdit(editor: EditorSnapshot, response: string, language?: st
 // ---------------------------------------------------------------------------
 
 /** How to insert the code when the model can't. The shortcut matches package.json's keybinding. */
-export function findExampleHint(platform: string): string {
+export function findExampleHint(platform: string, companions: readonly Companion[] = []): string {
 	const keys = platform === 'darwin' ? 'Cmd+Alt+Shift+B' : 'Ctrl+Alt+Shift+B';
-	return `To insert it into your file, run **AI First: Find Book Example…** (${keys}).`;
+	const create = companions.length ? ` and create ${companionNames(companions)}` : '';
+	return `To insert it into your file${create}, run **AI First: Find Book Example…** (${keys}).`;
 }
 
 export function fencedResponse(code: string, language: string): string {
 	return `\`\`\`${language}\n${code}\n\`\`\`\n`;
+}
+
+/**
+ * The other listings the book prints for this prompt (see companions.ts), each
+ * under its file name, so a reader of the chat answer has everything to run it.
+ */
+export function companionsMarkdown(companions: readonly Companion[], language: string): string {
+	return companions
+		.map(c => `\nThe book also prints **${c.name}** for this prompt. You need it to run the example:\n\n${fencedResponse(c.content.trimEnd(), language)}`)
+		.join('');
 }
 
 export function toolResultReply(turn: Extract<Turn, { kind: 'toolResult' }>): string {

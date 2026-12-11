@@ -1,9 +1,11 @@
 import * as vscode from 'vscode';
 import { findMatch, type Step } from '@aifirst/content';
 import { getBookContent } from './bookContent';
+import { printedCompanions } from './companions';
 import { captureFixture, log, traceEvent, traceRequest } from './log';
 import {
 	classifyTurn,
+	companionsMarkdown,
 	fencedResponse,
 	findExampleHint,
 	findEditTool,
@@ -110,10 +112,12 @@ export class AIFirstLanguageModelProvider implements vscode.LanguageModelChatPro
 		}
 
 		traceEvent(requestId, 'stream-markdown');
-		const fenced = fencedResponse(match.response, match.language ?? editorLanguage ?? '');
+		const language = match.language ?? editorLanguage ?? '';
+		const companions = printedCompanions(match);
+		const fenced = fencedResponse(match.response, language) + companionsMarkdown(companions, language);
 		// A writable editor is open but we couldn't edit it (Copilot harness, an
 		// untitled or empty file): say how to insert the code.
-		const hint = editor && !isReadOnly(editor) ? `\n${findExampleHint(process.platform)}\n` : '';
+		const hint = editor && !isReadOnly(editor) ? `\n${findExampleHint(process.platform, companions)}\n` : '';
 		await stream.text(fenced + hint, { chunked: true });
 	}
 
