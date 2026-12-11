@@ -89,6 +89,7 @@ Turn the setting on (restart VS Code if AI First still doesn't appear), or switc
 
 - **AI usage**: the AI First model never calls an AI service. If you are signed in to GitHub, VS Code can still use Copilot models for its own background tasks, such as naming a chat. Use Find Book Example if you need a path that makes no AI calls at all.
 - **Copilot Business or Enterprise**: if your Copilot access comes from an employer, your administrator's policies may hide models supplied by extensions, including this one. We have not tested those plans. Find Book Example works regardless.
+- **After an update**: reload every open VS Code window (**Developer: Reload Window** from the Command Palette, or restart VS Code). A window that is still running the previous version answers chat from the old book content, so a prompt added in the update gets "I couldn't find a matching example" there.
 
 ### Compatibility
 
