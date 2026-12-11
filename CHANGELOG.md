@@ -1,3 +1,7 @@
+## 1.16.0 - 2026-12-11
+
+Sync content to v2.3.0 (184 -> 184 prompts). 184 carried, 0 changed, 0 added, 0 retired. The pack marks the second listing of Java CB 8-17, 9-15 and 9-28 as printed, which turns on the fix below.
+
 - Fixed: Prompts that print two listings in the book now give the reader both. Java CB 8-16/8-17 (`Patient` and `EmergencyRoomApp`), 9-14/9-15 (`WeatherEntry` and `WeatherApp`) and 9-27/9-28 (`Player` and `SportsTeamStatsApp`) only delivered the first class, so there was nothing to run. Takes effect with the content release that marks the second listing as printed.
   - The AI First chat model shows the second listing under its file name after the first.
   - Find Book Example says the book also prints the file, and after Insert, Replace, Copy or Open offers **Create EmergencyRoomApp.java** next to your file. An existing file with different code is only replaced after you confirm, as one undoable edit.
