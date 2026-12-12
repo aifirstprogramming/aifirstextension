@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { getBookContent } from '../bookContent';
-import { insertMode, isNewVersionOf, replacementFileText } from '../insertText';
+import { insertMode, isNewVersionOf, replacedPythonBlock, replacementFileText } from '../insertText';
 import { planEdit, type EditorSnapshot } from '../providerLogic';
 
 const steps = getBookContent().steps;
@@ -142,4 +142,44 @@ test('Java: a skeleton under another name (the default Main) takes the book clas
 test('Java: a class without main is not replaced by an unrelated class', () => {
 	const file = `${response('java-5-01')}\n`; // House, no main
 	assert.equal(insertMode(file, file.length, file.length, response('java-5-04'), 'java'), 'insert'); // Room
+});
+
+// --- Python method fragments (2026-12-12 round-2 walkthrough) ----------------
+
+test('Python: a method fragment replaces only the method it redefines (py-7-13, battery max 110)', () => {
+	const file = `${response('py-7-06')}\n`;
+	const code = response('py-7-13');
+	assert.equal(insertMode(file, file.length, file.length, code, 'python'), 'replaceFile');
+	const block = replacedPythonBlock(file, code)!;
+	assert.equal(block.name, 'battery');
+	assert.equal(file.split('\n')[block.start].trim(), '@battery.setter');
+	const edit = planEdit(snapshot(file), code, 'python')!;
+	assert.equal(edit.oldString, file);
+	assert.equal(edit.newString, file.replace('self._battery = 100', 'self._battery = 110'));
+});
+
+test('Python: the method is found wherever the cursor is, and CRLF files stay CRLF', () => {
+	const file = `${response('py-7-06')}\n`.replace(/\n/g, '\r\n');
+	const edit = planEdit(snapshot(file, 0, 0, '\r\n'), response('py-7-13'), 'python')!;
+	assert.equal(edit.newString, file.replace('self._battery = 100', 'self._battery = 110'));
+});
+
+test('Python: a method fragment the file does not define goes in at the cursor, never over the file', () => {
+	const file = 'class RobotPet:\n    def __init__(self, name):\n        self.name = name\n';
+	const code = response('py-7-13');
+	assert.equal(replacedPythonBlock(file, code), undefined);
+	assert.equal(insertMode(file, file.length, file.length, code, 'python'), 'insert');
+});
+
+test('Python: a fragment matching two methods is ambiguous and is inserted', () => {
+	const setter = '    @battery.setter\n    def battery(self, value):\n        self._battery = value\n';
+	const file = `class A:\n${setter}\nclass B:\n${setter}`;
+	assert.equal(insertMode(file, file.length, file.length, response('py-7-13'), 'python'), 'insert');
+});
+
+test('Python: the getter is not mistaken for the setter, and the next method is kept', () => {
+	const file = `${response('py-7-06')}\n`;
+	const next = planEdit(snapshot(file), response('py-7-13'), 'python')!.newString;
+	assert.match(next, /@property\n {4}def battery\(self\):\n {8}return self\._battery/);
+	assert.match(next, /self\._battery = value\n\n {4}def charge\(self, amount\):/);
 });

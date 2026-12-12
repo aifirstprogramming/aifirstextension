@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { findMatch, unwrapPromptTag, type Step } from '@aifirst/content';
 import { getBookContent } from './bookContent';
 import { companionNames, printedCompanions, type Companion } from './companions';
-import { describeStep, endLine, insertMode, replacementFileText, toDocumentEol, type InsertMode } from './insertText';
+import { describeStep, endLine, insertMode, replacedPythonBlock, replacementFileText, toDocumentEol, type InsertMode } from './insertText';
 import { log } from './log';
 
 /**
@@ -134,11 +134,17 @@ function fileName(target: InsertionTarget): string {
 }
 
 /** The question and button for Insert, worded for what will actually happen. */
-function insertQuestion(target: InsertionTarget, mode: InsertMode): { question: string; action: string } {
+function insertQuestion(target: InsertionTarget, mode: InsertMode, step: Step): { question: string; action: string } {
 	const name = fileName(target);
 	switch (mode) {
-		case 'replaceFile':
+		case 'replaceFile': {
+			const block = step.language === 'python' ? replacedPythonBlock(target.document.getText(), step.response) : undefined;
+			if (block) {
+				const lines = block.end - block.start > 1 ? `lines ${block.start + 1}–${block.end}` : `line ${block.start + 1}`;
+				return { question: `Replace ${block.name}() (${lines} of ${name}) with it?`, action: 'Replace' };
+			}
 			return { question: `Replace the code in ${name} with it?`, action: 'Replace' };
+		}
 		case 'replaceSelection': {
 			const first = target.selection.start.line + 1;
 			// A selection that ends at the start of a line doesn't include that line.
@@ -172,7 +178,7 @@ export async function offerStep(step: Step, target: InsertionTarget | undefined,
 		await vscode.window.showTextDocument(document, { viewColumn: vscode.ViewColumn.Beside, preview: true, preserveFocus: true });
 	}
 
-	const ask = target ? insertQuestion(target, targetMode(target, step.response, step.language)) : undefined;
+	const ask = target ? insertQuestion(target, targetMode(target, step.response, step.language), step) : undefined;
 	const question = ask
 		? `Matched ${where} (${step.language}). ${ask.question}`
 		: `Matched ${where} (${step.language}). There is no open file to insert into, so you can copy it or open it in a new editor.`;
@@ -231,8 +237,10 @@ function companionFolder(beside: vscode.TextDocument | undefined): vscode.Uri | 
 /**
  * The book prints more than one listing for some prompts (see companions.ts).
  * After the reader has the response, offer each other listing as its own file.
+ * Also used by the chat model after it emits an edit: inline chat sends no
+ * follow-up request, so a toast is the only place it can offer the file.
  */
-async function offerCompanions(step: Step, beside: vscode.TextDocument | undefined): Promise<void> {
+export async function offerCompanions(step: Step, beside: vscode.TextDocument | undefined): Promise<void> {
 	for (const companion of printedCompanions(step)) {
 		const folder = companionFolder(beside);
 		const create = `Create ${companion.name}`;

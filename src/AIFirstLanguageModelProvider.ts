@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { findMatch, type Step } from '@aifirst/content';
 import { getBookContent } from './bookContent';
+import { offerCompanions } from './bookInsertion';
 import { printedCompanions } from './companions';
 import { captureFixture, log, traceEvent, traceRequest } from './log';
 import {
@@ -11,6 +12,7 @@ import {
 	findEditTool,
 	NO_MATCH_REPLY,
 	planEdit,
+	projectNote,
 	REQUIRED_TOOL_ERROR,
 	TOOL_MODE_REQUIRED,
 	toolResultReply,
@@ -70,7 +72,8 @@ export class AIFirstLanguageModelProvider implements vscode.LanguageModelChatPro
 		if (turn.kind === 'toolResult') {
 			// The follow-up to an edit we emitted. Report it; never emit the edit again.
 			traceEvent(requestId, 'tool-result', { outcome: turn.outcome });
-			await stream.text(toolResultReply(turn));
+			const edited = turn.prompt ? findMatch(turn.prompt, this.steps, vscode.window.activeTextEditor?.document.languageId) : undefined;
+			await stream.text(toolResultReply(turn, printedCompanions(edited ?? undefined), edited?.language ?? ''));
 			return;
 		}
 		if (turn.kind === 'empty') {
@@ -103,6 +106,10 @@ export class AIFirstLanguageModelProvider implements vscode.LanguageModelChatPro
 			}
 			stream.part(new vscode.LanguageModelToolCallPart(`aifirst_${Date.now()}`, editTool, { ...edit }));
 			traceEvent(requestId, 'emit-tool-call', { target: 'file' });
+			if (printedCompanions(match).length) {
+				// Not awaited: the toast stays up while the reader reviews the edit.
+				void offerCompanions(match, editor!.document);
+			}
 			return;
 		}
 
@@ -118,7 +125,7 @@ export class AIFirstLanguageModelProvider implements vscode.LanguageModelChatPro
 		// A writable editor is open but we couldn't edit it (Copilot harness, an
 		// untitled or empty file): say how to insert the code.
 		const hint = editor && !isReadOnly(editor) ? `\n${findExampleHint(process.platform, companions)}\n` : '';
-		await stream.text(fenced + hint, { chunked: true });
+		await stream.text(fenced + projectNote(match.prompt) + hint, { chunked: true });
 	}
 
 	async provideTokenCount(
