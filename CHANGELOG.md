@@ -1,3 +1,9 @@
+## 1.17.0 - 2026-12-12
+
+- Fixed: A Python method the book changes on its own now replaces just that method. Before, Listing 7-11's battery setter (the maximum changed to 110) replaced the whole `robot_pet.py` with the eight-line setter when typed as a prompt to the AI First model or inserted with Find Book Example or the example viewer. Now only the setter changes, and Find Book Example asks **Replace battery() (lines 11–18 of robot_pet.py)?**. A method the file doesn't define, or defines more than once, is inserted at the cursor as before.
+- Fixed: When inline chat or the agent applies the AI First model's edit for a prompt the book prints two listings for (Java CB 8-16/8-17, 9-14/9-15, 9-27/9-28), you now get the second listing too. A toast offers **Create EmergencyRoomApp.java** next to your file (inline chat sends no follow-up request, so this is the only place it can appear), and in the chat panel the follow-up reply shows the listing under its file name, as the chat answer already did.
+- Changed: The Java project prompts (java-7-01, 8-01 and 9-01) ask for a Maven project, which the AI First model can't create. Its answer now says so and points to a Copilot model such as **Auto** or **Copilot Fusion**, matching the new Note after the first project prompt in Chapter 7.
+
 ## 1.16.0 - 2026-12-11
 
 Sync content to v2.3.0 (184 -> 184 prompts). 184 carried, 0 changed, 0 added, 0 retired. The pack marks the second listing of Java CB 8-17, 9-15 and 9-28 as printed, which turns on the fix below.

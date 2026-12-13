@@ -43,7 +43,8 @@ export const TOOL_MODE_REQUIRED = 2;
 export type ToolOutcome = 'applied' | 'skipped' | 'failed';
 
 export type Turn =
-	| { kind: 'toolResult'; callId: string; outcome: ToolOutcome; detail: string }
+	/** `prompt`: what the reader typed for the edit, when the request still carries it. */
+	| { kind: 'toolResult'; callId: string; outcome: ToolOutcome; detail: string; prompt?: string }
 	| { kind: 'prompt'; prompt: string }
 	| { kind: 'empty' };
 
@@ -94,10 +95,20 @@ export function classifyTurn(messages: readonly unknown[]): Turn {
 		);
 		if (result) {
 			const detail = textOf(result.content as unknown[]).trim();
-			return { kind: 'toolResult', callId: result.callId as string, outcome: toolOutcome(detail), detail };
+			const prompt = newestPrompt(messages.slice(0, -1));
+			return { kind: 'toolResult', callId: result.callId as string, outcome: toolOutcome(detail), detail, ...(prompt ? { prompt } : {}) };
 		}
 	}
 
+	const prompt = newestPrompt(messages);
+	if (prompt === undefined) {
+		return { kind: 'empty' };
+	}
+	return prompt ? { kind: 'prompt', prompt } : { kind: 'empty' };
+}
+
+/** The newest user message that has text, unwrapped ('' when it is only a wrapper); undefined when none has text. */
+function newestPrompt(messages: readonly unknown[]): string | undefined {
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const message = messages[i];
 		if (!isObject(message) || message.role !== USER_ROLE) {
@@ -105,11 +116,10 @@ export function classifyTurn(messages: readonly unknown[]): Turn {
 		}
 		const raw = textOf(contentParts(message));
 		if (raw.trim()) {
-			const prompt = unwrapPrompt(raw);
-			return prompt ? { kind: 'prompt', prompt } : { kind: 'empty' };
+			return unwrapPrompt(raw);
 		}
 	}
-	return { kind: 'empty' };
+	return undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -222,6 +232,17 @@ export function findExampleHint(platform: string, companions: readonly Companion
 	return `To insert it into your file${create}, run **AI First: Find Book Example…** (${keys}).`;
 }
 
+/**
+ * The Java book's project prompts (java-7-01, 8-01, 9-01) ask for a Maven
+ * project. The AI First model answers with the book's code only, so it says
+ * so and points to a Copilot model, as the Note after the Chapter 7 prompt does.
+ */
+export function projectNote(prompt: string): string {
+	return /\bmaven\b/i.test(prompt)
+		? '\nThis prompt asks for a Maven project. AI First Programming only shows the book\'s code, so it doesn\'t create the project: choose a Copilot model such as **Auto** or **Copilot Fusion** in the model picker and send the prompt again.\n'
+		: '';
+}
+
 export function fencedResponse(code: string, language: string): string {
 	return `\`\`\`${language}\n${code}\n\`\`\`\n`;
 }
@@ -236,10 +257,21 @@ export function companionsMarkdown(companions: readonly Companion[], language: s
 		.join('');
 }
 
-export function toolResultReply(turn: Extract<Turn, { kind: 'toolResult' }>): string {
+/**
+ * The follow-up to an edit the model emitted. When it was applied and the book
+ * prints a second listing for the prompt (java-8-13's EmergencyRoomApp.java),
+ * the reply shows that listing too, as the chat answer does: the edit only
+ * changed the reader's open file.
+ */
+export function toolResultReply(turn: Extract<Turn, { kind: 'toolResult' }>, companions: readonly Companion[] = [], language = ''): string {
 	switch (turn.outcome) {
-		case 'applied':
-			return 'Inserted the book example. Choose **Keep** to accept it or **Undo** to remove it.';
+		case 'applied': {
+			const applied = 'Inserted the book example. Choose **Keep** to accept it or **Undo** to remove it.';
+			if (!companions.length) {
+				return applied;
+			}
+			return `${applied}\n${companionsMarkdown(companions, language)}\nCreate ${companionNames(companions)} next to your file with this code, or open the example in the **AI First Books** panel and choose **Create File**.`;
+		}
 		case 'skipped':
 			return 'The edit was skipped, so nothing was inserted. To insert the book example yourself, run **AI First: Find Book Example…**.';
 		case 'failed': {

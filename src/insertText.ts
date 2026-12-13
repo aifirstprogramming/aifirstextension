@@ -94,9 +94,76 @@ export function isNewVersionOf(fileText: string, response: string, language: str
 		return renamedJavaType(file, code) !== undefined;
 	}
 	if (language === 'python') {
+		// An indented fragment (a method) only ever replaces the method it
+		// redefines; it never stands in for the whole program.
+		if (isIndentedFragment(code)) {
+			return replacedPythonBlock(file, code) !== undefined;
+		}
 		return sharedShare(file, code) >= SHARED_LINES;
 	}
 	return false;
+}
+
+const leadingSpace = (line: string): string => /^[ \t]*/.exec(line)![0];
+
+/** True when the code's first line is indented: a method or block, not a program. */
+function isIndentedFragment(code: string): boolean {
+	const first = code.split('\n').find(line => line.trim() !== '');
+	return first !== undefined && leadingSpace(first) !== '';
+}
+
+/**
+ * The lines of the file that a Python method fragment redefines, as when the
+ * book has the reader change the battery setter's maximum to 110 (py-7-13,
+ * Listing 7-11): the fragment's decorators and `def` line name exactly one
+ * method of the file, and that method (`start` to `end`, 0-based lines,
+ * end exclusive) is what the fragment replaces. Undefined when the fragment
+ * is not one method, or the file has no such method or more than one.
+ */
+export function replacedPythonBlock(fileText: string, response: string): { start: number; end: number; name: string } | undefined {
+	const file = fileText.replace(/\r\n/g, '\n').split('\n');
+	const code = response.replace(/\r\n/g, '\n').replace(/\s+$/, '').split('\n');
+	while (code.length && code[0].trim() === '') {
+		code.shift();
+	}
+	if (!code.length || !isIndentedFragment(code[0])) {
+		return undefined;
+	}
+	const indent = leadingSpace(code[0]);
+	const defAt = code.findIndex(line => /^\s*(?:async\s+)?def\s/.test(line));
+	if (defAt < 0 || code.slice(0, defAt).some(line => !line.trim().startsWith('@'))) {
+		return undefined;
+	}
+	const name = /def\s+(\w+)/.exec(code[defAt])![1];
+	// One method: nothing after it at the method's own indentation.
+	if (code.slice(defAt + 1).some(line => line.trim() !== '' && leadingSpace(line).length <= indent.length)) {
+		return undefined;
+	}
+	const header = code.slice(0, defAt).map(line => line.trim());
+	const defPrefix = new RegExp(`^(?:async\\s+)?def\\s+${name}\\s*\\(`);
+	const starts: number[] = [];
+	for (let i = 0; i + defAt < file.length; i++) {
+		if (header.every((line, k) => file[i + k].trim() === line) && defPrefix.test(file[i + defAt].trim())
+			&& (i === 0 || !file[i - 1].trim().startsWith('@'))) {
+			starts.push(i);
+		}
+	}
+	if (starts.length !== 1) {
+		return undefined;
+	}
+	const start = starts[0];
+	const own = leadingSpace(file[start]).length;
+	let end = start + defAt + 1;
+	for (let i = end; i < file.length; i++) {
+		if (file[i].trim() === '') {
+			continue;
+		}
+		if (leadingSpace(file[i]).length <= own) {
+			break;
+		}
+		end = i + 1;
+	}
+	return { start, end, name };
 }
 
 /**
@@ -187,6 +254,17 @@ export function insertMode(
 export function replacementFileText(fileText: string, response: string, language: string | undefined): string {
 	const file = fileText.replace(/\r\n/g, '\n');
 	let code = endLine(response.replace(/\r\n/g, '\n'), '');
+	if (language === 'python' && isIndentedFragment(code)) {
+		const block = replacedPythonBlock(file, code);
+		if (block) {
+			const lines = file.split('\n');
+			const fileIndent = leadingSpace(lines[block.start]);
+			const body = code.replace(/^(?:[ \t]*\n)+/, '').replace(/\s+$/, '').split('\n');
+			const codeIndent = leadingSpace(body[0]);
+			const reindented = body.map(line => (line.startsWith(codeIndent) ? fileIndent + line.slice(codeIndent.length) : line));
+			return [...lines.slice(0, block.start), ...reindented, ...lines.slice(block.end)].join('\n');
+		}
+	}
 	if (language === 'java') {
 		const rename = javaTopLevelTypes(code).size === 1 && !javaTopLevelTypes(file).has([...javaTopLevelTypes(code)][0])
 			? renamedJavaType(file, code)

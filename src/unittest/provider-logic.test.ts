@@ -13,6 +13,7 @@ import * as path from 'node:path';
 import { test } from 'node:test';
 import { findMatch } from '@aifirst/content';
 import { getBookContent } from '../bookContent';
+import { printedCompanions } from '../companions';
 import {
 	classifyTurn,
 	fencedResponse,
@@ -21,6 +22,7 @@ import {
 	planEdit,
 	toolOutcome,
 	toolResultReply,
+	projectNote,
 	unwrapPrompt,
 	type EditorSnapshot,
 } from '../providerLogic';
@@ -196,4 +198,27 @@ test('the Find Book Example hint shows the shortcut for the platform', () => {
 	assert.match(findExampleHint('darwin'), /Cmd\+Alt\+Shift\+B/);
 	assert.match(findExampleHint('win32'), /Ctrl\+Alt\+Shift\+B/);
 	assert.match(findExampleHint('linux'), /Ctrl\+Alt\+Shift\+B/);
+});
+
+test('a tool result carries the prompt the edit answered', () => {
+	const turn = classifyTurn(fixture(SIGNED_IN, 'local-harness-tool-result-success').messages);
+	assert.equal(turn.kind, 'toolResult');
+	assert.ok((turn as { prompt?: string }).prompt, 'the earlier user request is unwrapped');
+	assert.doesNotMatch((turn as { prompt: string }).prompt, /<userRequest>|<context>/);
+});
+
+test('an applied edit for a prompt the book prints two listings for shows the second one (java-8-13)', () => {
+	const step = steps.find(s => s.id === 'java-8-13')!;
+	const reply = toolResultReply({ kind: 'toolResult', callId: 'c', outcome: 'applied', detail: '', prompt: step.prompt }, printedCompanions(step), 'java');
+	assert.match(reply, /Keep.*Undo/);
+	assert.match(reply, /EmergencyRoomApp\.java/);
+	assert.match(reply, /```java\n[\s\S]*class EmergencyRoomApp/);
+	assert.match(reply, /Create File/);
+	assert.doesNotMatch(toolResultReply({ kind: 'toolResult', callId: 'c', outcome: 'skipped', detail: '' }, printedCompanions(step), 'java'), /EmergencyRoomApp/);
+});
+
+test('the Java project prompts say to use a Copilot model to create the Maven project (Ch7 note)', () => {
+	const project = steps.filter(s => projectNote(s.prompt) !== '').map(s => s.id).sort();
+	assert.deepEqual(project, ['java-7-01', 'java-8-01', 'java-9-01']);
+	assert.match(projectNote(steps.find(s => s.id === 'java-7-01')!.prompt), /Copilot model such as \*\*Auto\*\* or \*\*Copilot Fusion\*\*/);
 });
