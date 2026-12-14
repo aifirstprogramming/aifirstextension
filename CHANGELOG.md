@@ -1,3 +1,7 @@
+## 1.18.0 - 2026-12-14
+
+Sync content to v2.4.3 (184 -> 184 prompts). 184 carried, 0 changed, 0 added, 0 retired. v2.4.2 and v2.4.3 reword the Java Chapter 11 and 12 replays so they no longer describe the authors' own data, and add test runs to the self-contained Java replays used by the CLI; no book prompt or response changed.
+
 ## 1.17.0 - 2026-12-13
 
 Sync content to v2.4.1 (184 -> 184 prompts). 184 carried, 0 changed, 0 added, 0 retired. v2.4.0 and v2.4.1 reword some explanations and clean up the Java Chapter 11 and 12 replays; no book prompt or response changed.
